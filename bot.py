@@ -44,6 +44,45 @@ def fa_num(n) -> str:
         return str(n)
 
 
+def _disp_len(s: str) -> int:
+    """عرض واقعی متن: کاراکترهای فارسی تقریباً دو برابر عرض دارن"""
+    return sum(2 if "\u0600" <= ch <= "\u06FF" else 1 for ch in s)
+
+
+def _pad(s: str, w: int) -> str:
+    return s + " " * max(0, w - _disp_len(s))
+
+
+def _rpad(s: str, w: int) -> str:
+    return " " * max(0, w - _disp_len(s)) + s
+
+
+def _table(header: list[str], rows: list[list[str]], aligns: list[str]) -> str:
+    """جدول monospace: aligns = 'l' چپ یا 'r' راست"""
+    widths = []
+    for i, h in enumerate(header):
+        w = _disp_len(h)
+        for row in rows:
+            w = max(w, _disp_len(str(row[i])))
+        widths.append(w)
+    lines = []
+    sep = "  ".join("─" * w for w in widths)
+    lines.append(sep)
+    lines.append("  ".join(
+        _pad(h, widths[i]) if aligns[i] == "l" else _rpad(h, widths[i])
+        for i, h in enumerate(header)
+    ).rstrip())
+    lines.append(sep)
+    for row in rows:
+        cells = []
+        for i, c in enumerate(row):
+            c = str(c)
+            cells.append(_pad(c, widths[i]) if aligns[i] == "l" else _rpad(c, widths[i]))
+        lines.append("  ".join(cells).rstrip())
+    lines.append(sep)
+    return "\n".join(lines)
+
+
 # ---------- منابع داده ----------
 
 async def fetch_usdt_toman() -> dict:
@@ -108,11 +147,16 @@ WELCOME = (
 
 async def msg_usdt() -> str:
     u = await fetch_usdt_toman()
+    t = _table(
+        ["معامله", "قیمت (تومان)"],
+        [["خرید (Bid)", fa_num(u["bid"])],
+         ["فروش (Ask)", fa_num(u["ask"])],
+         ["آخرین معامله", fa_num(u["last"])]],
+        ["l", "r"],
+    )
     return (
         "💵 *تتر USDT — بازار ایران*\n\n"
-        f"خرید (Bid): `{fa_num(u['bid'])}` تومان\n"
-        f"فروش (Ask): `{fa_num(u['ask'])}` تومان\n"
-        f"آخرین معامله: `{fa_num(u['last'])}` تومان\n\n"
+        f"`{t}`\n\n"
         "منبع: صرافی والکس | بروزرسانی هر ۶۰ ثانیه"
     )
 
@@ -153,16 +197,18 @@ async def msg_coin(fa: str, cg_id: str) -> str:
 async def msg_top() -> str:
     u = await fetch_usdt_toman()
     coins = await fetch_top10()
-    lines = ["🏆 *۱۰ رمزارز برتر بازار*\n"]
+    rows = []
     for i, c in enumerate(coins, 1):
         usd = c["current_price"]
-        toman = usd * u["last"]
-        lines.append(
-            f"{i}. *{c['name']}* (`{c['symbol'].upper()}`)\n"
-            f"   `${fa_num(usd)}` | {fa_num(toman)} تومان"
-        )
-    lines.append("\n_منبع: CoinGecko | هر ۶۰ ثانیه بروز میشه_")
-    return "\n".join(lines)
+        rows.append([str(i), c["name"], c["symbol"].upper(),
+                     fa_num(usd), fa_num(usd * u["last"])])
+    t = _table(["#", "نام", "نماد", "دلار", "تومان"],
+               rows, ["r", "l", "l", "r", "r"])
+    return (
+        "🏆 *۱۰ رمزارز برتر بازار*\n\n"
+        f"`{t}`\n\n"
+        "_منبع: CoinGecko | هر ۶۰ ثانیه بروز میشه_"
+    )
 
 
 async def msg_price_all() -> str:
@@ -172,14 +218,23 @@ async def msg_price_all() -> str:
     btc, eth = btc_data["bitcoin"]["usd"], btc_data["ethereum"]["usd"]
     euro = u["last"] / fx["EUR"]
     lira = u["last"] / fx["TRY"]
+    t1 = _table(
+        ["ارز", "نرخ (تومان)"],
+        [["دلار/تتر", fa_num(u["last"])],
+         ["یورو", fa_num(euro)],
+         ["لیر", fa_num(lira)]],
+        ["l", "r"],
+    )
+    t2 = _table(
+        ["رمزارز", "دلار", "تومان"],
+        [["بیت‌کوین", fa_num(btc), fa_num(btc * u["last"])],
+         ["اتریوم", fa_num(eth), fa_num(eth * u["last"])]],
+        ["l", "r", "r"],
+    )
     return (
-        "📊 *خلاصه قیمت‌ها*\n\n"
-        f"💵 دلار/تتر: `{fa_num(u['last'])}` تومان\n"
-        f"💶 یورو: `{fa_num(euro)}` تومان\n"
-        f"🇹🇷 لیر: `{fa_num(lira)}` تومان\n"
-        f"🪙 بیت‌کوین: `${fa_num(btc)}` | {fa_num(btc * u['last'])} تومان\n"
-        f"🔷 اتریوم: `${fa_num(eth)}` | {fa_num(eth * u['last'])} تومان\n\n"
-        "_هر ۶۰ ثانیه بروز میشه_"
+        "📊 *جدول قیمت لحظه‌ای*\n\n"
+        f"`{t1}`\n\n`{t2}`\n\n"
+        "_هر ۶۰ ثانیه بروز میشه ⏱️_"
     )
 
 
