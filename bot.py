@@ -11,7 +11,7 @@ from aiogram import Bot, Dispatcher, F
 from aiogram.filters import Command, CommandStart
 from aiogram.types import Message
 
-TOKEN = "9269334838:***"
+TOKEN = os.environ["BOT_TOKEN"]  # از BotFather بگیرید
 
 WALLEX_MARKETS = "https://api.wallex.ir/v1/markets"
 FX_RATES = "https://open.er-api.com/v6/latest/USD"
@@ -148,10 +148,10 @@ WELCOME = (
 async def msg_usdt() -> str:
     u = await fetch_usdt_toman()
     t = _table(
-        ["معامله", "قیمت (تومان)"],
-        [["خرید (Bid)", fa_num(u["bid"])],
-         ["فروش (Ask)", fa_num(u["ask"])],
-         ["آخرین معامله", fa_num(u["last"])]],
+        ["SIDE", "TOMAN"],
+        [["BID", fa_num(u["bid"])],
+         ["ASK", fa_num(u["ask"])],
+         ["LAST", fa_num(u["last"])]],
         ["l", "r"],
     )
     return (
@@ -202,7 +202,7 @@ async def msg_top() -> str:
         usd = c["current_price"]
         rows.append([str(i), c["name"], c["symbol"].upper(),
                      fa_num(usd), fa_num(usd * u["last"])])
-    t = _table(["#", "نام", "نماد", "دلار", "تومان"],
+    t = _table(["#", "COIN", "SYM", "USD", "TOMAN"],
                rows, ["r", "l", "l", "r", "r"])
     return (
         "🏆 *۱۰ رمزارز برتر بازار*\n\n"
@@ -219,16 +219,16 @@ async def msg_price_all() -> str:
     euro = u["last"] / fx["EUR"]
     lira = u["last"] / fx["TRY"]
     t1 = _table(
-        ["ارز", "نرخ (تومان)"],
-        [["دلار/تتر", fa_num(u["last"])],
-         ["یورو", fa_num(euro)],
-         ["لیر", fa_num(lira)]],
+        ["CURRENCY", "TOMAN"],
+        [["USD", fa_num(u["last"])],
+         ["EUR", fa_num(euro)],
+         ["TRY", fa_num(lira)]],
         ["l", "r"],
     )
     t2 = _table(
-        ["رمزارز", "دلار", "تومان"],
-        [["بیت‌کوین", fa_num(btc), fa_num(btc * u["last"])],
-         ["اتریوم", fa_num(eth), fa_num(eth * u["last"])]],
+        ["CRYPTO", "USD", "TOMAN"],
+        [["BTC", fa_num(btc), fa_num(btc * u["last"])],
+         ["ETH", fa_num(eth), fa_num(eth * u["last"])]],
         ["l", "r", "r"],
     )
     return (
